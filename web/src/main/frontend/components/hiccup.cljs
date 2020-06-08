@@ -19,6 +19,13 @@
             [medley.core :as medley]
             [cljs.reader :as reader]))
 
+;; local state
+(defonce *mouse
+  (atom {}))
+
+(defonce *dragging?
+  (atom false))
+
 ;; TODO:
 ;; add `key`
 
@@ -275,7 +282,7 @@
             (->elem
              :a
              (cond->
-               {:href href}
+                 {:href href}
                title
                (assoc :title title))
              (map-inline config label))
@@ -288,8 +295,8 @@
             (->elem
              :a
              (cond->
-               {:href href
-                :target "_blank"}
+                 {:href href
+                  :target "_blank"}
                title
                (assoc :title title))
              (map-inline config label))))))
@@ -363,34 +370,30 @@
   [block]
   block)
 
-(defn- has-children?
+(defn- has-child?
   [heading-id level]
-  (or
-   ;; non heading children
-   (when-let [node (gdom/getElement heading-id)]
-     (>= (count (expand/get-non-heading-children node))
-         1))
-
-   ;; other headings children
-   (when-let [next-heading (gobj/get (gdom/getElement heading-id)
-                                     "nextSibling")]
-     (when-let [child-level (d/attr next-heading "level")]
-       (> child-level level)))))
+  (when-let [next-heading (gobj/get (gdom/getElement heading-id)
+                                    "nextSibling")]
+    (when-let [child-level (d/attr next-heading "level")]
+      (> child-level level))))
 
 (defonce *control-show? (atom {}))
 
 (rum/defc heading-control < rum/reactive
-  [config uuid heading-id level start-level collapsed? collapsed-atom? dummy?]
+  [config uuid heading-id level start-level collapsed? collapsed-atom? body dummy?]
   (let [control-show (util/react (rum/cursor *control-show? heading-id))
-        dark? (= "dark" (state/sub :ui/theme))]
-    [:div.hd-control.flex.flex-row.items-center
-     {:style {:margin-left (str (max 0 (- level start-level)) "rem")
-              :height 24
-              :margin-right "0.3rem"}}
-     [:a.heading-control.flex.flex-row.items-center.justify-center
+        dark? (= "dark" (state/sub :ui/theme))
+        has-child? (or (has-child? heading-id level)
+                       (seq body))]
+    [:div.hd-control.mr-2.flex.flex-row.items-center
+     {:style {:height 24
+              :padding-left 4
+              :float "left"}}
+     [:a.heading-control.mr-1
       {:id (str "control-" uuid)
-       :style {:width 14
-               :height 24}
+       :style {:width 16
+               :height 16
+               :padding-left 2}
        :class "transition ease-in-out duration-150"
        :on-click (fn [e]
                    (util/stop e)
@@ -400,25 +403,30 @@
                        (expand/collapse! (:id config) id))
                      (reset! collapsed-atom? (not collapsed?))))}
       (cond
-        collapsed?
+        (and control-show collapsed?)
         (svg/caret-right)
 
-        (and control-show
-             (has-children? heading-id level))
+        (and control-show has-child?)
         (svg/caret-down)
 
         :else
         [:span ""])]
-     [:a.flex.flex-row.items-center.justify-center
+     [:a
       (cond->
-        {:draggable true
-         :on-drag-start (fn [event]
-                          (.setData (gobj/get event "dataTransfer")
-                                    "heading-uuid"
-                                    uuid))
-         :style {:width 14
-                 :height 24}
-         :headingid (str uuid)}
+          {:id (str "dot-" uuid)
+           :draggable true
+           :on-drag-start (fn [event]
+                            (.setData (gobj/get event "dataTransfer")
+                                      "heading-uuid"
+                                      uuid)
+                            (.setData (gobj/get event "dataTransfer")
+                                      "heading-dom-id"
+                                      heading-id)
+                            (reset! *dragging? true))
+
+           :style {:width 16
+                   :height 16}
+           :headingid (str uuid)}
         (not dummy?)
         (assoc :href (str "/page/" uuid)
                :on-click (fn [e]
@@ -431,26 +439,26 @@
                               (:heading config))
                              (handler/show-right-sidebar)))))
       (if collapsed?
-        [:svg {:height 20
-               :width 20
+        [:svg {:height 16
+               :width 16
                :fill "currentColor"
                :display "inline-block"}
-         [:circle {:cx 7
-                   :cy 10
-                   :r 4
+         [:circle {:cx 8
+                   :cy 8
+                   :r 5
                    :stroke (if dark? "#1d6577" "#cbd7de")
-                   :stroke-width 3
+                   :stroke-width 5
                    :fill "none"}]
-         [:circle {:cx 7
-                   :cy 10
-                   :r 2}]]
-        [:svg {:height 10
-               :width 10
+         [:circle {:cx 8
+                   :cy 8
+                   :r 3}]]
+        [:svg {:height 16
+               :width 16
                :fill "currentColor"
                :display "inline-block"}
-         [:circle {:cx 5
-                   :cy 5
-                   :r 2}]])]]))
+         [:circle {:cx 8
+                   :cy 8
+                   :r 3}]])]]))
 
 (defn- build-id
   [config ref? sidebar?]
@@ -460,13 +468,53 @@
     (:custom-query? config) (str "custom-query-" (:id config) "-")
     :else nil))
 
+(rum/defc dnd-separator
+  [heading margin-left top?]
+  [:div.dnd-separator
+   {:style (merge
+            {:border-bottom "3px solid"
+             :position "absolute"
+             :left margin-left
+             :width (- 700 margin-left)}
+            (if top?
+              {:top 0}
+              {:bottom 0}))
+    :key (cljs.core/random-uuid)
+    :on-drag-over (fn [event]
+                    (prn "drag over")
+                    (util/stop event))
+    :on-drop (fn [event]
+               (reset! *dragging? false)
+               (let [client-x (gobj/get event "clientX")]
+                 (reset! *mouse {:client-x client-x}))
+               (let [get-data-transfer-attr (fn [attr] (.getData (gobj/get event "dataTransfer") attr))
+                     from-id (cljs.core/uuid (get-data-transfer-attr "heading-uuid"))
+                     from-dom-id (get-data-transfer-attr "heading-dom-id")
+                     to-target (gobj/get event "currentTarget")
+                     to-id (when-let [id (d/attr to-target "headingid")]
+                             (cljs.core/uuid id))]
+                 (cond
+                   (= from-id to-id)
+                   nil
+
+                   :else
+                   (handler/move-heading from-id
+                                         to-id
+                                         from-dom-id
+                                         *mouse))))
+    :on-mouse-move (fn [event]
+                     (let [client-x (gobj/get event "clientX")]
+                       (reset! *mouse {:client-x client-x})))}])
+
+(declare heading-container)
 (rum/defcs heading-cp < rum/reactive
   (rum/local false ::collapsed?)
   {:did-update (fn [state]
                  (util/code-highlight!)
                  state)}
-  [state {:heading/keys [uuid idx title level children meta content dummy? lock? page format repo] :as heading} heading-part config]
-  (let [config (assoc config :heading heading)
+  [state {:heading/keys [uuid idx title level body meta content dummy? lock? page format repo] :as heading} heading-part config]
+  (let [dragging? (rum/react *dragging?)
+        config (assoc config :heading heading)
         ref? (boolean (:ref? config))
         sidebar? (boolean (:sidebar? config))
         unique-dom-id (build-id config ref? sidebar?)
@@ -475,28 +523,40 @@
         heading-id (str "ls-heading-parent-" unique-dom-id uuid)
         collapsed-atom? (get state ::collapsed?)
         toggle-collapsed? (state/sub [:ui/collapsed-headings heading-id])
-        collapsed? (or toggle-collapsed? @collapsed-atom?)
-        start-level (or (:start-level config) 1)]
+        has-child? (or (has-child? heading-id level)
+                       (seq body))
+        collapsed? (or (and
+                        toggle-collapsed?
+                        has-child?)
+                       @collapsed-atom?)
+        start-level (or (:start-level config) 1)
+        margin-left (if (= level start-level)
+                      -27
+                      (- (* 27 (max 0 (- level start-level))) 27))]
     (when-not lock?
-      [:div.ls-heading-parent.flex-1
+      [:div.ls-heading-parent.flex
        {:id heading-id
+        :style {:position "relative"}
         :class (str uuid
                     (if dummy? " dummy"))
         :headingid (str uuid)
         :repo repo
-        :level level}
-       ;; control
-       [:div.flex.flex-row
-        {:style {:cursor "pointer"}
-         :on-mouse-over (fn []
-                          (when (has-children? heading-id level)
-                            (swap! *control-show?
-                                   assoc heading-id true)))
-         :on-mouse-out (fn []
-                         (when (has-children? heading-id level)
-                           (swap! *control-show?
-                                  assoc heading-id false)))}
-        (heading-control config uuid heading-id level start-level collapsed? collapsed-atom? dummy?)
+        :level level
+        :on-mouse-over (fn [e]
+                         (util/stop e)
+                         (when has-child?
+                           (swap! *control-show? assoc heading-id true)))
+        :on-mouse-out (fn [e]
+                        (util/stop e)
+                        (when has-child?
+                          (swap! *control-show?
+                                 assoc heading-id false)))}
+       (if (and dragging? (zero? idx))
+         (dnd-separator heading margin-left true))
+       [:div.flex-1.flex-row
+        {:style {:margin-left margin-left}}
+        (heading-control config uuid heading-id level start-level collapsed? collapsed-atom? body dummy?)
+
 
         (if edit?
           (editor/box (string/trim content)
@@ -505,11 +565,13 @@
                        :heading-parent-id heading-id
                        :format format
                        :dummy? dummy?
-                       :on-hide (fn [value]
-                                  (handler/highlight-heading! uuid))}
+                       :on-hide (fn [value event]
+                                  (when (= event :esc)
+                                    (handler/highlight-heading! uuid)))}
                       edit-input-id)
-          [:div.flex-1.heading-body
-           {:on-click (fn [e]
+          [:div.flex.flex-col
+           {:style {:cursor "text"}
+            :on-click (fn [e]
                         (let [target (gobj/get e "target")]
                           (when-not (or (util/link? target)
                                         (util/input? target)
@@ -525,13 +587,16 @@
                              heading))))}
            heading-part
 
-           ;; non-heading children
-           (when (seq children)
-             [:div.non-heading-children
-              (for [child children]
+           (when (seq body)
+             [:div.heading-body
+              (for [child body]
                 (let [block (block config child)]
                   (rum/with-key (heading-child block)
-                    (cljs.core/random-uuid))))])])]])))
+                    (cljs.core/random-uuid))))])])]
+       (if dragging?
+         (for [level (cljs.core/range 2 (inc level))]
+           (let [margin-left (- (* 27 (max 0 (- level start-level))) 27)]
+             (dnd-separator heading margin-left false))))])))
 
 (rum/defc heading-checkbox
   [heading class]
@@ -553,8 +618,8 @@
 
     nil))
 
-(rum/defc heading < rum/static
-  [config {:heading/keys [uuid title tags marker level priority anchor meta children format content]
+(rum/defc heading-container < rum/static
+  [config {:heading/keys [uuid title tags marker level priority anchor meta format content]
            :as t}]
   (let [config (assoc config :heading t)
         checkbox (heading-checkbox t (str "mr-1 cursor"))
@@ -732,7 +797,7 @@
       ["Horizontal_Rule"]
       [:hr]
       ["Heading" h]
-      (heading config h)
+      (heading-container config h)
       ["List" l]
       (->elem
        (list-element l)
@@ -820,22 +885,12 @@
 (rum/defc headings-cp
   [headings config]
   [:div.headings-container
-   {:on-drag-over (fn [event]
-                    (prn "on drag over")
-                    (js/console.dir event)
-                    (util/stop event))
-    :on-drop (fn [event]
-               (let [heading-uuid (.getData
-                                   (gobj/get event "dataTransfer")
-                                   "heading-uuid")]
-                 (prn "moving heading: "
-                      heading-uuid)))}
-   (for [item headings]
+   (for [[idx item] (medley/indexed headings)]
      (let [item (if (:heading/dummy? item)
                   item
                   (dissoc item :heading/meta))]
        (rum/with-key
-         (heading config item)
+         (heading-container config (assoc item :heading/idx idx))
          (:heading/uuid item))))])
 
 (defn ->hiccup
