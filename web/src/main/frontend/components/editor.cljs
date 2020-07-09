@@ -249,6 +249,13 @@
               chosen-handler (fn [chosen _click?]
                                (state/set-editor-show-block-search false)
                                (let [uuid-string (str (:heading/uuid chosen))]
+                                 ;; block reference
+                                 (insert-command! id
+                                                  (util/format "((%s))" uuid-string)
+                                                  format
+                                                  {:last-pattern (str "((" q)
+                                                   :postfix-fn (fn [s] (util/replace-first "))" s ""))})
+                                 ;; block embed
                                  (insert-command! id
                                                   (str "@@embed: " uuid-string)
                                                   format
