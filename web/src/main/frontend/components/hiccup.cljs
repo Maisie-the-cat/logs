@@ -1009,8 +1009,23 @@
        (let [item [[:p content]
                    items]]
          (if (nil? checkbox)
-           [[:p content] items]
-           [[:p (list-checkbox checkbox) content] items]))])))
+           (->elem
+            :li
+            {:checked checked?}
+            (vec-cat
+             [(->elem
+               :p
+               content)]
+             [items]))
+           (->elem
+            :li
+            {:checked checked?}
+            (vec-cat
+             [(->elem
+               :p
+               (list-checkbox checkbox)
+               content)]
+             [items]))))])))
 
 (defn table
   [config {:keys [header groups col_groups]}]
