@@ -14,6 +14,7 @@
             [frontend.components.editor :as editor]
             [frontend.components.svg :as svg]
             [frontend.components.draw :as draw]
+            [frontend.components.heading :as heading]
             [frontend.ui :as ui]
             [frontend.components.widgets :as widgets]
             [frontend.handler :as handler]
@@ -215,7 +216,7 @@
        [repo :heading/block heading-id])))
   [config id]
   (let [headings (db/get-heading-and-children (state/get-current-repo) id)]
-    [:div.embed-block.py-2.my-2.px-3.bg-base-2
+    [:div.embed-block.py-2.my-2.px-3.bg-base-2 {:style {:z-index 2}}
      [:p
       [:code "Embed block:"]]
      (headings-container headings (assoc config :embed? true))]))
@@ -497,7 +498,7 @@
         dark? (= "dark" (state/sub :ui/theme))]
     [:div.hd-control.mr-2.flex.flex-row.items-center
      {:style {:height 24
-              :padding-left 9
+              ;; :padding-left 9
               :float "left"}}
 
      [:a.heading-control
@@ -609,6 +610,12 @@
                                  (if checked?
                                    (editor-handler/uncheck heading)
                                    (editor-handler/check heading)))}))))
+
+(defn list-checkbox
+  [checked?]
+  (ui/checkbox {:style {:margin-right 6
+                        :margin-top -1}
+                :checked checked?}))
 
 (defn marker-switch
   [{:heading/keys [pre-heading? marker] :as heading}]
@@ -759,6 +766,7 @@
                                     (let [target (gobj/get e "target")]
                                       (when-not (or (util/link? target)
                                                     (util/input? target)
+                                                    (util/details-or-summary? target)
                                                     (and (util/sup? target)
                                                          (d/has-class? target "fn")))
                                         (editor-handler/clear-selection! nil)
@@ -768,7 +776,8 @@
                                            edit-input-id
                                            (editor-handler/remove-level-spaces content format)
                                            heading
-                                           cursor-range)))))
+                                           cursor-range))
+                                        (util/stop e))))
                         :on-drag-over (fn [event]
                                         (util/stop event)
                                         (when-not (dnd-same-heading? uuid)
@@ -824,6 +833,7 @@
 (rum/defc heading-container < rum/static
   [config {:heading/keys [uuid title level body meta content dummy? page format repo children collapsed? pre-heading? idx] :as heading}]
   (let [ref? (boolean (:ref? config))
+        ref-child? (:ref-child? config)
         sidebar? (boolean (:sidebar? config))
         slide? (boolean (:slide? config))
         doc-mode? (:document/mode? config)
@@ -905,6 +915,10 @@
        (not slide?)
        (merge drag-attrs))
 
+     (if (and ref? (not ref-child?))
+       (when-let [heading-parents (heading/heading-parents repo uuid format false)]
+         [:div.my-2.opacity-50.ml-7 heading-parents]))
+
      (dnd-separator-wrapper heading slide? (zero? idx))
 
      [:div.flex-1.flex-row
@@ -914,12 +928,21 @@
       (heading-content-or-editor config heading edit-input-id heading-id slide?)]
 
      (when (seq children)
-       [:div.heading-children {:style {:margin-left (if doc-mode? 12 31)
+       [:div.heading-children {:style {:margin-left (if doc-mode? 12 22)
                                        :display (if collapsed? "none" "")}}
         (for [child children]
-          (let [child (dissoc child :heading/meta)]
-            (rum/with-key (heading-container config child)
-              (:heading/uuid child))))])
+          (when (map? child)
+            (let [child (dissoc child :heading/meta)]
+             (rum/with-key (heading-container config child)
+               (:heading/uuid child)))))])
+
+     (when (and ref? (not ref-child?))
+       (let [children (db/get-heading-children repo uuid)]
+         (when (seq children)
+           [:div.ref-children.ml-12
+            (headings-container children (assoc config
+                                                :ref-child? true
+                                                :ref? true))])))
 
      (dnd-separator-wrapper heading slide? false)]))
 
@@ -982,14 +1005,24 @@
                (vec-cat content [items]))]
 
       :else
-      (->elem
-       :li
-       {:checked checked?}
-       (vec-cat
-        [(->elem
-          :p
-          content)]
-        [items])))))
+      (if (nil? checkbox)
+        (->elem
+         :li
+         {:checked checked?}
+         (vec-cat
+          [(->elem
+            :p
+            content)]
+          [items]))
+        (->elem
+         :li
+         {:checked checked?}
+         (vec-cat
+          [(->elem
+            :p
+            (list-checkbox checkbox)
+            content)]
+          [items]))))))
 
 (defn table
   [config {:keys [header groups col_groups]}]
@@ -1288,8 +1321,16 @@
 
 (rum/defc headings-container < rum/static
   [headings config]
-  (let [headings (map #(dissoc % :heading/children) headings)]
-    [:div.headings-container.flex-1 {:style {:margin-left -24}}
+  (let [headings (map #(dissoc % :heading/children) headings)
+        sidebar? (:sidebar? config)
+        ref? (:ref? config)]
+    [:div.headings-container.flex-1 {:style {:margin-left (cond
+                                                            sidebar?
+                                                            0
+                                                            ref?
+                                                            -18
+                                                            :else
+                                                            -24)}}
      (build-headings headings config)]))
 
 ;; headers to hiccup
@@ -1304,7 +1345,9 @@
        [:div.flex.flex-col
         (for [[page headings] headings]
           (let [page (db/entity (:db/id page))]
-            [:div.my-2 {:key (str "page-" (:db/id page))}
+            [:div.my-2 (cond-> {:key (str "page-" (:db/id page))}
+                         (:ref? config)
+                         (assoc :class "bg-base-2 p-7 rounded"))
              (ui/foldable
               (page-cp config page)
               (headings-container headings config))]))]
