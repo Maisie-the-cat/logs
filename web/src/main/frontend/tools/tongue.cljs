@@ -1,4 +1,4 @@
-(ns frontend.tools.tongue
+(ns frontend.tools.dicts
   (:require [tongue.core :as tongue]
             [frontend.state :as state]
             [clojure.string :as string]))
