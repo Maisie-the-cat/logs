@@ -10,7 +10,8 @@
             [frontend.fs.node :as node]
             [frontend.db :as db]
             [cljs-bean.core :as bean]
-            [frontend.state :as state]))
+            [frontend.state :as state]
+            [frontend.encrypt :as encrypt]))
 
 (defonce nfs-record (nfs/->Nfs))
 (defonce bfs-record (bfs/->Bfs))
@@ -58,21 +59,24 @@
 
 (defn read-file
   [dir path]
-  (protocol/read-file (get-fs dir) dir path))
+  (p/chain (protocol/read-file (get-fs dir) dir path)
+           encrypt/decrypt))
 
 (defn write-file!
   [repo dir path content opts]
-  (->
-   (do
-     (protocol/write-file! (get-fs dir) repo dir path content opts)
-     (db/set-file-last-modified-at! repo (config/get-file-path repo path) (js/Date.)))
-   (p/catch (fn [error]
-              (log/error :file/write-failed? {:dir dir
-                                              :path path
-                                              :error error})
-              ;; Disable this temporarily
-              ;; (js/alert "Current file can't be saved! Please copy its content to your local file system and click the refresh button.")
-))))
+  (when content
+    (let [content (encrypt/encrypt content)]
+      (->
+       (do
+         (protocol/write-file! (get-fs dir) repo dir path content opts)
+         (db/set-file-last-modified-at! repo (config/get-file-path repo path) (js/Date.)))
+       (p/catch (fn [error]
+                  (log/error :file/write-failed? {:dir dir
+                                                  :path path
+                                                  :error error})
+                  ;; Disable this temporarily
+                  ;; (js/alert "Current file can't be saved! Please copy its content to your local file system and click the refresh button.")
+))))))
 
 (defn rename!
   [repo old-path new-path]
