@@ -132,4 +132,13 @@
              (->> (d/q '[:find (pull ?n [*]) :where [?b :block/namespace ?n]] db)
                   (map (comp :block/original-name first))
                   set))
-          "Has correct namespaces"))))
+          "Has correct namespaces"))
+
+    (testing "Delete previous file data when re-parsing a file"
+      (repo-handler/parse-files-and-load-to-db! test-helper/test-db
+                                                (filter #(re-find #"pages/tutorial.md" (:file/path %))
+                                                        files)
+                                                {:re-render? false})
+      (is (= 206 (count files)) "Correct file count")
+      (is (= 40888 (count (d/datoms db :eavt))) "Correct datoms count")
+      )))
