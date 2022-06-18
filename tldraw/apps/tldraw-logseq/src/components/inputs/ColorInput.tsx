@@ -8,7 +8,9 @@ export function ColorInput({ label, ...rest }: ColorInputProps) {
   return (
     <div className="input">
       <label htmlFor={`color-${label}`}>{label}</label>
-      <input className="color-input" name={`color-${label}`} type="color" {...rest} />
+      <div className="color-input-wrapper">
+        <input className="color-input" name={`color-${label}`} type="color" {...rest} />
+      </div>
     </div>
   )
 }
