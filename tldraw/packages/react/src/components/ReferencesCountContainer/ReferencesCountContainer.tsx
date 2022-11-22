@@ -5,33 +5,33 @@ import type { TLReactShape } from '../../lib'
 import { Container } from '../Container'
 import { HTMLContainer } from '../HTMLContainer'
 
-export interface TLReferencesCountContainerProps<S extends TLReactShape> {
+export interface TLBacklinksCountContainerProps<S extends TLReactShape> {
   hidden: boolean
   bounds: TLBounds
   shape: S
 }
 
 // backlinks
-export const ReferencesContainer = observer(function ReferencesCountContainer<
+export const BacklinksCountContainer = observer(function BacklinksCountContainer<
   S extends TLReactShape
->({ bounds, hidden, shape }: TLReferencesCountContainerProps<S>) {
+>({ bounds, shape }: TLBacklinksCountContainerProps<S>) {
   const {
     viewport: {
       camera: { zoom },
     },
-    components: { ReferencesCount },
+    components: { BacklinksCount },
   } = useRendererContext()
 
   const app = useApp<S>()
 
-  if (!ReferencesCount) throw Error('Expected a ReferencesCount component.')
+  if (!BacklinksCount) throw Error('Expected a ReferencesCount component.')
 
   const stop: React.EventHandler<any> = e => e.stopPropagation()
 
   const rounded = bounds.height * zoom < 50 || !app.selectedShapesArray.includes(shape)
 
   return (
-    <Container bounds={bounds} className="tl-references-count-container">
+    <Container bounds={bounds} className="tl-backlinks-count-container">
       <HTMLContainer>
         <span
           style={{
@@ -45,8 +45,8 @@ export const ReferencesContainer = observer(function ReferencesCountContainer<
           onWheelCapture={stop}
           title="Shape Backlinks"
         >
-          <ReferencesCount
-            className={'tl-references-count ' + (rounded ? 'tl-references-count-rounded' : '')}
+          <BacklinksCount
+            className={'tl-backlinks-count ' + (rounded ? 'tl-backlinks-count-rounded' : '')}
             id={shape.id}
             shape={shape}
           />
