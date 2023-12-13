@@ -7,7 +7,9 @@
             [datascript.core :as d]
             [datascript.storage :refer [IStorage]]
             [goog.object :as gobj]
-            [clojure.edn :as edn]))
+            [clojure.edn :as edn]
+            [logseq.db.frontend.schema :as db-schema]
+            [logseq.db.sqlite.util :as sqlite-util]))
 
 ;; sqlite databases
 (defonce databases (atom nil))
@@ -79,11 +81,14 @@
 (defn open-db!
   [graphs-dir db-name]
   (let [[db-sanitized-name db-full-path] (get-db-full-path graphs-dir db-name)
-        db (new sqlite db-full-path nil)]
+        db (new sqlite db-full-path nil)
+        schema (if (sqlite-util/db-based-graph? db-name)
+                 db-schema/db-version-retract-attributes
+                 db-schema/schema)]
     (sqlite-common-db/create-kvs-table! db)
     (swap! databases assoc db-sanitized-name db)
     (let [storage (new-sqlite-storage db)
-          conn (sqlite-common-db/get-storage-conn storage)]
+          conn (sqlite-common-db/get-storage-conn storage schema)]
       (swap! conns assoc db-sanitized-name conn)))
   nil)
 
