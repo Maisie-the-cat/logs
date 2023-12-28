@@ -6,7 +6,6 @@
             [frontend.db.model :as model]
             [frontend.db.utils :as db-utils]
             [frontend.handler.file :as file-handler]
-            [frontend.modules.file.uprint :as up]
             [frontend.state :as state]
             [frontend.util.fs :as fs-util]
             [frontend.handler.file-based.property.util :as property-util]
@@ -152,7 +151,7 @@
     (if (and (string? file-path) (not-empty file-path))
       (let [new-content (if (contains? (:block/type page-block) "whiteboard")
                           (->
-                           (up/ugly-pr-str {:blocks tree
+                           (wfu/ugly-pr-str {:blocks tree
                                             :pages (list (remove-transit-ids page-block))})
                            (string/triml))
                           (tree->file-content tree {:init-level init-level}))]
