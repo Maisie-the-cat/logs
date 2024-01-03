@@ -1,4 +1,4 @@
-(ns logseq.graph-parser.util.block-ref
+(ns logseq.common.util.block-ref
   "Core vars and util fns for block-refs"
   (:require [clojure.string :as string]))
 

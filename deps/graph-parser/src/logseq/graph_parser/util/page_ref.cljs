@@ -1,4 +1,4 @@
-(ns logseq.graph-parser.util.page-ref
+(ns logseq.common.util.page-ref
   "Core vars and util fns for page-ref. Currently this only handles a logseq
   page-ref e.g. [[page name]]"
   (:require [clojure.string :as string]))
