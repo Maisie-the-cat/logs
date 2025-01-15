@@ -59,20 +59,20 @@
    ordered-map
    (defkeywords
      :logseq.property/type {:title "Property type"
-                     :schema {:type :keyword
-                              :hide? true}}
-     :logseq.property/hide? {:title "Hide this property"
-                      :schema {:type :checkbox
-                               :hide? true}}
-     :logseq.property/public? {:title "Property public?"
-                        :schema {:type :checkbox
-                                 :hide? true}}
-     :logseq.property/view-context {:title "Property view context"
-                             :schema {:type :keyword
-                                      :hide? true}}
-     :logseq.property/ui-position {:title "Property position"
                             :schema {:type :keyword
                                      :hide? true}}
+     :logseq.property/hide? {:title "Hide this property"
+                             :schema {:type :checkbox
+                                      :hide? true}}
+     :logseq.property/public? {:title "Property public?"
+                               :schema {:type :checkbox
+                                        :hide? true}}
+     :logseq.property/view-context {:title "Property view context"
+                                    :schema {:type :keyword
+                                             :hide? true}}
+     :logseq.property/ui-position {:title "Property position"
+                                   :schema {:type :keyword
+                                            :hide? true}}
      :logseq.property/classes
      {:title "Property classes"
       :schema {:type :entity
@@ -86,12 +86,12 @@
                :hide? true}}
 
      :block/alias          {:title "Alias"
-                             :attribute :block/alias
-                             :schema {:type :page
-                                      :cardinality :many
-                                      :view-context :page
-                                      :public? true}
-                             :queryable? true}
+                            :attribute :block/alias
+                            :schema {:type :page
+                                     :cardinality :many
+                                     :view-context :page
+                                     :public? true}
+                            :queryable? true}
      :block/tags           {:title "Tags"
                             :attribute :block/tags
                             :schema {:type :class
@@ -608,8 +608,7 @@
     ;; attribute ns is for db attributes that don't start with :block
     "logseq.property.attribute"
     "logseq.property.journal" "logseq.property.class" "logseq.property.view"
-    "logseq.property.user" "logseq.property.history"
-    "logseq.property"})
+    "logseq.property.user" "logseq.property.history"})
 
 (defn logseq-property?
   "Determines if keyword is a logseq property"
@@ -743,4 +742,4 @@
 (defn get-property-schema
   [property-m]
   (select-keys property-m [:db/cardinality :logseq.property/type :logseq.property/hide?
-                           :logseq.property/p:logseq.property/view-c:logseq.property/ui-positionty/ui-position]))
+                           :logseq.property/public? :logseq.property/view-context :logseq.property/ui-position]))
