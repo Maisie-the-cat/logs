@@ -1,13 +1,14 @@
 (ns logseq.db-sync.worker.dispatch
   (:require [clojure.string :as string]
             [logseq.db-sync.common :as common]
+            [logseq.db-sync.platform.core :as platform]
             [logseq.db-sync.worker.handler.assets :as assets-handler]
             [logseq.db-sync.worker.handler.index :as index-handler]
             [logseq.db-sync.worker.http :as http]
             [promesa.core :as p]))
 
 (defn handle-worker-fetch [request ^js env]
-  (let [url (js/URL. (.-url request))
+  (let [url (platform/request-url request)
         path (.-pathname url)
         method (.-method request)]
     (cond
@@ -58,7 +59,7 @@
                     (.fetch stub request)
                     (do
                       (.set (.-searchParams new-url) "graph-id" graph-id)
-                      (let [rewritten (js/Request. (.toString new-url) request)]
+                      (let [rewritten (platform/request (.toString new-url) request)]
                         (.fetch stub rewritten)))))
                 access-resp)))
           (http/bad-request "missing graph id")))
