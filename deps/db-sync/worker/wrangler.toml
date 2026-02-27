@@ -3,15 +3,6 @@ main = "dist/worker/main.js"
 compatibility_date = "2025-12-10"
 compatibility_flags = [ "nodejs_compat" ]
 
-[[containers]]
-class_name = "Sandbox"
-image = "./Dockerfile.sandbox-agent"
-instance_type = "lite"
-max_instances = 1
-
-[containers.settings]
-idle_timeout = "1h"
-
 [version_metadata]
 binding = "CF_VERSION_METADATA"
 
@@ -25,13 +16,9 @@ invocation_logs = false
 name = "LOGSEQ_SYNC_DO"
 class_name = "SyncDO"
 
-[[durable_objects.bindings]]
-name = "LOGSEQ_AGENT_SESSION_DO"
-class_name = "AgentSessionDO"
-
-[[durable_objects.bindings]]
-name = "Sandbox"
-class_name = "Sandbox"
+[[services]]
+binding = "AGENTS_SERVICE"
+service = "logseq-agents"
 
 [[r2_buckets]]
 binding = "LOGSEQ_SYNC_ASSETS"
@@ -45,14 +32,6 @@ database_id = "00325aa2-c805-4693-b599-900a25dcde42"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = [ "SyncDO" ]
-
-[[migrations]]
-tag = "v2"
-new_sqlite_classes = [ "AgentSessionDO" ]
-
-[[migrations]]
-tag = "v3"
-new_sqlite_classes = [ "Sandbox" ]
 
 [vars]
 COGNITO_JWKS_URL = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_dtagLnju8/.well-known/jwks.json"
@@ -76,13 +55,9 @@ SENTRY_TRACES_SAMPLE_RATE = "0.1"
 name = "LOGSEQ_SYNC_DO"
 class_name = "SyncDO"
 
-[[env.staging.durable_objects.bindings]]
-name = "LOGSEQ_AGENT_SESSION_DO"
-class_name = "AgentSessionDO"
-
-[[env.staging.durable_objects.bindings]]
-name = "Sandbox"
-class_name = "Sandbox"
+[[env.staging.services]]
+binding = "AGENTS_SERVICE"
+service = "logseq-agents-staging"
 
 [[env.staging.migrations]]
 tag = "v1"
@@ -91,14 +66,6 @@ new_sqlite_classes = [ "SyncDO" ]
 [[env.staging.migrations]]
 tag = "v2"
 deleted_classes = [ "SyncIndexDO" ]
-
-[[env.staging.migrations]]
-tag = "v3"
-new_sqlite_classes = [ "AgentSessionDO" ]
-
-[[env.staging.migrations]]
-tag = "v4"
-new_sqlite_classes = [ "Sandbox" ]
 
 [[env.staging.r2_buckets]]
 binding = "LOGSEQ_SYNC_ASSETS"
@@ -128,25 +95,13 @@ SENTRY_TRACES_SAMPLE_RATE = "0.1"
 name = "LOGSEQ_SYNC_DO"
 class_name = "SyncDO"
 
-[[env.prod.durable_objects.bindings]]
-name = "LOGSEQ_AGENT_SESSION_DO"
-class_name = "AgentSessionDO"
-
-[[env.prod.durable_objects.bindings]]
-name = "Sandbox"
-class_name = "Sandbox"
+[[env.prod.services]]
+binding = "AGENTS_SERVICE"
+service = "logseq-agents-prod"
 
 [[env.prod.migrations]]
 tag = "v1"
 new_sqlite_classes = [ "SyncDO" ]
-
-[[env.prod.migrations]]
-tag = "v2"
-new_sqlite_classes = [ "AgentSessionDO" ]
-
-[[env.prod.migrations]]
-tag = "v3"
-new_sqlite_classes = [ "Sandbox" ]
 
 [[env.prod.r2_buckets]]
 binding = "LOGSEQ_SYNC_ASSETS"
