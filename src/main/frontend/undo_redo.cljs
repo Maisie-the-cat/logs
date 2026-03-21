@@ -74,8 +74,15 @@
 
 (defn clear-history!
   [repo]
-  (swap! *undo-ops assoc repo [])
-  (swap! *redo-ops assoc repo []))
+  (try
+    (state/<invoke-db-worker :thread-api/undo-redo-clear-history repo)
+    (catch :default e
+      (if (= "db-worker has not been initialized" (ex-message e))
+        (do
+          (swap! *undo-ops dissoc repo)
+          (swap! *redo-ops dissoc repo)
+          nil)
+        (throw e)))))
 
 (defn- conj-op
   [col op]
@@ -536,7 +543,7 @@
                                     (remove nil?))))]
     reversed-tx-data))
 
-(defn- undo-redo-aux
+(defn undo-redo-aux
   [repo undo?]
   (if-let [op (not-empty ((if undo? pop-undo-op pop-redo-op) repo))]
     (let [conn (db/get-db repo false)]
@@ -619,27 +626,34 @@
 
 (defn undo
   [repo]
-  (undo-redo-aux repo true))
+  (try
+    (state/<invoke-db-worker :thread-api/undo-redo-undo repo)
+    (catch :default e
+      (if (= "db-worker has not been initialized" (ex-message e))
+        (p/resolved (undo-redo-aux repo true))
+        (throw e)))))
 
 (defn redo
   [repo]
-  (undo-redo-aux repo false))
+  (try
+    (state/<invoke-db-worker :thread-api/undo-redo-redo repo)
+    (catch :default e
+      (if (= "db-worker has not been initialized" (ex-message e))
+        (p/resolved (undo-redo-aux repo false))
+        (throw e)))))
 
 (defn record-editor-info!
   [repo editor-info]
-  (swap! *undo-ops
-         update repo
-         (fn [stack]
-           (if (seq stack)
-             (update stack (dec (count stack))
-                     (fn [op]
-                       (conj (vec op) [::record-editor-info editor-info])))
-             stack))))
+  (state/<invoke-db-worker :thread-api/undo-redo-record-editor-info repo editor-info))
 
 (defn record-ui-state!
   [repo ui-state-str]
   (when ui-state-str
-    (push-undo-op repo [[::ui-state ui-state-str]])))
+    (state/<invoke-db-worker :thread-api/undo-redo-record-ui-state repo ui-state-str)))
+
+(defn <get-debug-state
+  [repo]
+  (state/<invoke-db-worker :thread-api/undo-redo-get-debug-state repo))
 
 (defn gen-undo-ops!
   [repo {:keys [tx-data tx-meta db-after db-before]}]
@@ -677,11 +691,3 @@
         ;; A new local edit invalidates any redo history.
         (swap! *redo-ops assoc repo [])
         (push-undo-op repo op)))))
-
-(defn listen-db-changes!
-  [repo conn]
-  (d/listen! conn ::gen-undo-ops
-             (fn [tx-report]
-               (when-not (:db-before tx-report)
-                 (throw (ex-info "no-db" {})))
-               (gen-undo-ops! repo tx-report))))
